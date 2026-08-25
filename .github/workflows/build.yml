@@ -175,14 +175,12 @@ jobs:
       - name: Set build tags
         run: |
           set -xeuo pipefail
-          if [[ "${{ matrix.naive }}" == "true" ]]; then
-            TAGS=$(cat release/DEFAULT_BUILD_TAGS)
-          else
-            TAGS=$(cat release/DEFAULT_BUILD_TAGS_OTHERS)
-          fi
-          # The admin panel embeds service/admin_panel/dist, which only exists after
-          # `make build_admin_panel` (npm). The router uses clash_api, not the panel.
-          TAGS="${TAGS//,with_admin_panel/}"
+          # Slim tag set for the RT-AC87U: 256MB of RAM, and the binary lives in
+          # tmpfs, so every megabyte of it is a megabyte less for the daemon. The
+          # full tag list produced an 80MB binary that OOM-killed tar mid-extract.
+          # Kept: wireguard (amnezia endpoint), utls (REALITY vless), clash_api (UI).
+          # gvisor is not needed because the tun inbound uses the system stack.
+          TAGS="with_wireguard,with_utls,with_clash_api,badlinkname,tfogo_checklinkname0"
           if [[ "${{ matrix.variant }}" == "purego" ]]; then
             TAGS="${TAGS},with_purego"
           elif [[ "${{ matrix.variant }}" == "musl" ]]; then
