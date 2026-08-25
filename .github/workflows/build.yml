@@ -180,6 +180,9 @@ jobs:
           else
             TAGS=$(cat release/DEFAULT_BUILD_TAGS_OTHERS)
           fi
+          # The admin panel embeds service/admin_panel/dist, which only exists after
+          # `make build_admin_panel` (npm). The router uses clash_api, not the panel.
+          TAGS="${TAGS//,with_admin_panel/}"
           if [[ "${{ matrix.variant }}" == "purego" ]]; then
             TAGS="${TAGS},with_purego"
           elif [[ "${{ matrix.variant }}" == "musl" ]]; then
