@@ -36,6 +36,7 @@ import (
 	"github.com/sagernet/sing/common/logger"
 	"github.com/sagernet/sing/common/ntp"
 	aTLS "github.com/sagernet/sing/common/tls"
+	tf "github.com/sagernet/sing-box/common/tlsfragment"
 
 	utls "github.com/metacubex/utls"
 	"golang.org/x/crypto/hkdf"
@@ -124,6 +125,13 @@ func (e *RealityClientConfig) ClientHandshake(ctx context.Context, conn net.Conn
 	uConfig.InsecureSkipVerify = true
 	uConfig.SessionTicketsDisabled = true
 	uConfig.VerifyPeerCertificate = verifier.VerifyPeerCertificate
+	// Reality builds its ClientHello here instead of going through
+	// UTLSClientConfig.Client, so the fragment options were silently dropped and
+	// a reality handshake was always sent as one record. ISPs that drop the
+	// unfragmented hello made every reality outbound time out.
+	if e.uClient.recordFragment {
+		conn = tf.NewConn(conn, e.uClient.ctx, e.uClient.fragment, e.uClient.recordFragment, e.uClient.fragmentFallbackDelay)
+	}
 	uConn := utls.UClient(conn, uConfig, e.uClient.id)
 	verifier.UConn = uConn
 	err := uConn.BuildHandshakeState()

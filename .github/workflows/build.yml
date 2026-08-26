@@ -88,6 +88,7 @@ jobs:
       max-parallel: 13
       matrix:
         include:
+          - { os: linux, arch: arm64 }
           - { os: linux, arch: arm, goarm: "5", openwrt: "arm_arm926ej-s arm_cortex-a7 arm_cortex-a9 arm_fa526 arm_xscale" }
     steps:
       - name: Checkout
