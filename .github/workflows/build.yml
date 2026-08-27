@@ -180,8 +180,17 @@ jobs:
           # tmpfs, so every megabyte of it is a megabyte less for the daemon. The
           # full tag list produced an 80MB binary that OOM-killed tar mid-extract.
           # Kept: wireguard (amnezia endpoint), utls (REALITY vless), clash_api (UI).
-          # gvisor is not needed because the tun inbound uses the system stack.
-          TAGS="with_wireguard,with_utls,with_clash_api,badlinkname,tfogo_checklinkname0"
+          #
+          # gvisor IS needed, despite the tun inbound using the system stack: a
+          # wireguard endpoint with system:false runs on the gvisor netstack, and
+          # that is the only way to use the amnezia peer as an outbound without
+          # sing-box installing system routes for it. With system:true it wants a
+          # default route for allowed_ips 0.0.0.0/0 while the main table already
+          # holds the WAN default, and aborts with
+          #   "start outbound/wireguard[wg]: set routes: add route 0: file exists".
+          # Measured cost on linux/armv5: 37.5MB -> 40.8MB, nowhere near the 80MB
+          # full-tag build.
+          TAGS="with_gvisor,with_wireguard,with_utls,with_clash_api,badlinkname,tfogo_checklinkname0"
           if [[ "${{ matrix.variant }}" == "purego" ]]; then
             TAGS="${TAGS},with_purego"
           elif [[ "${{ matrix.variant }}" == "musl" ]]; then
