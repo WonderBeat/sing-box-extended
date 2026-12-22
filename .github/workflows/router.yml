@@ -1,0 +1,62 @@
+name: Router release
+on:
+  push:
+    tags: ['reality-fragment-*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [armv5, arm64]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.12'
+      - name: Build slim Linux binary
+        env:
+          ARCH: ${{ matrix.arch }}
+          CGO_ENABLED: '0'
+        run: |
+          version=${GITHUB_REF_NAME#reality-fragment-}
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          export GOARCH=$ARCH
+          if [[ $ARCH == armv5 ]]; then export GOARCH=arm GOARM=5; fi
+          target=sing-box-$version-linux-$ARCH
+          tags=with_gvisor,with_wireguard,with_utls,with_clash_api,badlinkname,tfogo_checklinkname0
+          flags="-X github.com/sagernet/sing-box/constant.Version=$version $(cat release/LDFLAGS) -s -w -buildid="
+          go build -trimpath -tags "$tags" -ldflags "$flags" -o "$target/sing-box" ./cmd/sing-box
+          file "$target/sing-box"
+          du -h "$target/sing-box"
+          tar -czf "$target.tar.gz" "$target/sing-box"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.arch }}
+          path: sing-box-*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          merge-multiple: true
+      - name: Publish both architectures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum sing-box-*.tar.gz > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --notes 'Slim Linux ARMv5 and ARM64 builds with REALITY fragmentation, AmneziaWG, gVisor and Clash API.' \
+            sing-box-*.tar.gz SHA256SUMS
